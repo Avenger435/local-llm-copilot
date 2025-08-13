@@ -46,24 +46,29 @@ export class LLMClient {
     }
 
     async getCompletion(request: CompletionRequest, signal?: AbortSignal): Promise<CompletionResponse | null> {
+        this.logger.debug(LogCategory.LLM, 'getCompletion called', request);
         this.logger.debug(LogCategory.LLM, 'Requesting completion', {
             model: request.model,
             promptLength: request.prompt.length,
-            maxTokens: request.maxTokens
+            maxTokens: request.maxTokens,
+            prompt: request.prompt
         });
 
         try {
+            this.logger.debug(LogCategory.LLM, 'Detecting API type and sending request');
             // Detect API type based on URL and format request accordingly
             const apiUrl = Config.getLLMEndpoint();
             this.logger.debug(LogCategory.LLM, `Using API endpoint: ${apiUrl}`);
 
             let response: CompletionResponse | null;
             if (apiUrl.includes('ollama') || apiUrl.includes(':11434')) {
+                this.logger.debug(LogCategory.LLM, 'Using Ollama API');
                 response = await this.getOllamaCompletion(request, signal);
             } else if (apiUrl.includes('lmstudio') || apiUrl.includes(':1234')) {
+                this.logger.debug(LogCategory.LLM, 'Using LM Studio API');
                 response = await this.getLMStudioCompletion(request, signal);
             } else {
-                // Generic OpenAI-compatible API
+                this.logger.debug(LogCategory.LLM, 'Using OpenAI-compatible API');
                 response = await this.getOpenAICompatibleCompletion(request, signal);
             }
 
@@ -71,14 +76,16 @@ export class LLMClient {
                 this.logger.warn(LogCategory.LLM, 'LLM returned null response');
                 return null;
             }
+            this.logger.debug(LogCategory.LLM, 'LLM returned response', response);
 
             this.logger.debug(LogCategory.LLM, 'Completion received', {
                 model: response.model,
-                responseLength: response.text.length
+                responseLength: response.text.length,
+                text: response.text
             });
-
             return response;
         } catch (error) {
+            this.logger.error(LogCategory.LLM, 'Error in getCompletion', error);
             if (axios.isAxiosError(error)) {
                 this.logger.error(LogCategory.LLM, 'LLM request failed', {
                     error: error.message,

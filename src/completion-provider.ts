@@ -1,15 +1,21 @@
 import * as vscode from 'vscode';
+
 import { LLMClient } from './llm-client';
 import { Config } from './config';
+
+import { Logger, LogCategory } from './utils/logger';
+
 import { CompletionRequest, CompletionResponse } from './types';
 
 export class CompletionProvider implements vscode.InlineCompletionItemProvider {
     private llmClient: LLMClient;
     private lastRequestTime: number = 0;
     private abortController: AbortController | undefined;
+    private logger: Logger;
 
     constructor(context: vscode.ExtensionContext) {
         this.llmClient = new LLMClient(context);
+        this.logger = new Logger(context);
     }
 
     async provideInlineCompletionItems(
@@ -18,9 +24,14 @@ export class CompletionProvider implements vscode.InlineCompletionItemProvider {
         context: vscode.InlineCompletionContext,
         token: vscode.CancellationToken
     ): Promise<vscode.InlineCompletionItem[] | vscode.InlineCompletionList | null> {
+        this.logger.debug(LogCategory.COMMAND, 'provideInlineCompletionItems called', {
+            position: position,
+            context: context
+        });
         try {
             // Skip if not enabled
             if (!Config.isEnabled()) {
+                this.logger.debug(LogCategory.COMMAND, 'Completion is disabled by config');
                 return null;
             }
 
@@ -28,13 +39,14 @@ export class CompletionProvider implements vscode.InlineCompletionItemProvider {
             const now = Date.now();
             this.lastRequestTime = now;
             await this.delay(Config.getDebounceMs());
-            
             if (this.lastRequestTime !== now || token.isCancellationRequested) {
+                this.logger.debug(LogCategory.COMMAND, 'Debounced or cancelled');
                 return null;
             }
 
             // Cancel previous request
             if (this.abortController) {
+                this.logger.debug(LogCategory.COMMAND, 'Aborting previous request');
                 this.abortController.abort();
             }
             this.abortController = new AbortController();
@@ -62,18 +74,21 @@ export class CompletionProvider implements vscode.InlineCompletionItemProvider {
                 temperature: Config.getTemperature(),
                 language: document.languageId
             };
+            this.logger.debug(LogCategory.LLM, 'Sending completion request', request);
 
             // Get completion from LLM
             const completion = await this.llmClient.getCompletion(request, this.abortController.signal);
-            
+            this.logger.debug(LogCategory.LLM, 'Received completion', completion);
             if (!completion || token.isCancellationRequested) {
+                this.logger.debug(LogCategory.LLM, 'No completion or cancelled');
                 return null;
             }
 
             // Process and return completion
             const completionText = this.processCompletion(completion.text, position, document);
-            
+            this.logger.debug(LogCategory.LLM, 'Processed completion text', { completionText });
             if (!completionText) {
+                this.logger.debug(LogCategory.LLM, 'Completion text is empty after processing');
                 return null;
             }
 
@@ -85,12 +100,13 @@ export class CompletionProvider implements vscode.InlineCompletionItemProvider {
             ];
 
         } catch (error) {
-            console.error('Error in completion provider:', error);
+            this.logger.error(LogCategory.LLM, 'Error in completion provider', error);
             return null;
         }
     }
 
     private buildPrompt(document: vscode.TextDocument, beforeCursor: string, afterCursor: string): string {
+        this.logger?.debug(LogCategory.LLM, 'Building prompt', { beforeCursor, afterCursor });
         const language = document.languageId;
         const filename = document.fileName;
         
@@ -111,6 +127,7 @@ Completion:`;
     }
 
     private processCompletion(completion: string, position: vscode.Position, document: vscode.TextDocument): string | null {
+        this.logger?.debug(LogCategory.LLM, 'Processing completion', { completion });
         if (!completion) {
             return null;
         }
@@ -147,6 +164,7 @@ Completion:`;
     }
 
     async testConnection(): Promise<void> {
+        this.logger.info(LogCategory.CONNECTION, 'Testing LLM connection from CompletionProvider');
         const testRequest: CompletionRequest = {
             prompt: 'console.log("Hello, ',
             model: Config.getLLMModel(),

@@ -1,6 +1,8 @@
+
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as dotenv from 'dotenv';
 
 export enum LogLevel {
     DEBUG = 'DEBUG',
@@ -38,23 +40,61 @@ interface ChatLogEntry {
     };
 }
 
+
 export class Logger {
     private logFilePath: string;
     private outputChannel: vscode.OutputChannel;
     private logLevel: LogLevel = LogLevel.INFO;
+    private logToConsole: boolean = true;
 
     constructor(context: vscode.ExtensionContext) {
-        // Create logs directory in extension storage path
-        const logsDir = path.join(context.globalStorageUri.fsPath, 'logs');
-        if (!fs.existsSync(logsDir)) {
-            fs.mkdirSync(logsDir, { recursive: true });
+        // Load .env if present
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        if (workspaceFolder) {
+            dotenv.config({ path: path.join(workspaceFolder, '.env') });
         }
 
-        // Create a new log file for each day
-        const today = new Date().toISOString().split('T')[0];
-        this.logFilePath = path.join(logsDir, `chat_${today}.jsonl`);
-        
-        // Create output channel
+        // Get log level from env or VS Code config
+        const envLevel = process.env.LOG_LEVEL as LogLevel | undefined;
+        const configLevel = vscode.workspace.getConfiguration('local-llm-copilot').get<string>('logLevel');
+        this.logLevel = (envLevel as LogLevel) || (configLevel as LogLevel) || LogLevel.INFO;
+
+        // Get log file path from env or default to workspace logs
+        let logFilePath = process.env.LOG_FILE_PATH;
+        if (!logFilePath && workspaceFolder) {
+            const logsDir = path.join(workspaceFolder, 'logs');
+            if (!fs.existsSync(logsDir)) {
+                fs.mkdirSync(logsDir, { recursive: true });
+            }
+            const today = new Date().toISOString().split('T')[0];
+            logFilePath = path.join(logsDir, `copilot_${today}.log`);
+        }
+        this.logFilePath = logFilePath || 'copilot.log';
+
+        // Log to console?
+        if (typeof process.env.LOG_TO_CONSOLE === 'string') {
+            this.logToConsole = process.env.LOG_TO_CONSOLE === 'true';
+        } else {
+            this.logToConsole = true;
+        }
+
+        // Ensure log file exists
+        try {
+            const logDir = path.dirname(this.logFilePath);
+            if (!fs.existsSync(logDir)) {
+                fs.mkdirSync(logDir, { recursive: true });
+            }
+            if (!fs.existsSync(this.logFilePath)) {
+                fs.writeFileSync(this.logFilePath, '');
+            }
+        } catch (err) {
+            if (this.logToConsole) {
+                // eslint-disable-next-line no-console
+                console.warn('Logger: Could not create log file or directory:', err);
+            }
+        }
+
+        // Output channel
         this.outputChannel = vscode.window.createOutputChannel('Local LLM Copilot');
     }
 
@@ -78,7 +118,10 @@ export class Logger {
             const logLine = JSON.stringify(entry) + '\n';
             await fs.promises.appendFile(this.logFilePath, logLine, 'utf8');
         } catch (error) {
-            console.error('Failed to write to log file:', error);
+            if (this.logToConsole) {
+                // eslint-disable-next-line no-console
+                console.error('Failed to write to log file:', error);
+            }
             this.error(LogCategory.CHAT, 'Failed to write to log file', error);
         }
     }
@@ -131,14 +174,17 @@ export class Logger {
 
         const formattedMessage = this.formatLogEntry(entry);
         this.outputChannel.appendLine(formattedMessage);
-
-        // Also log to console for development
-        if (level === LogLevel.ERROR) {
-            console.error(formattedMessage);
-        } else if (level === LogLevel.WARN) {
-            console.warn(formattedMessage);
-        } else {
-            console.log(formattedMessage);
+        if (this.logToConsole) {
+            if (level === LogLevel.ERROR) {
+                // eslint-disable-next-line no-console
+                console.error(formattedMessage);
+            } else if (level === LogLevel.WARN) {
+                // eslint-disable-next-line no-console
+                console.warn(formattedMessage);
+            } else {
+                // eslint-disable-next-line no-console
+                console.log(formattedMessage);
+            }
         }
     }
 
