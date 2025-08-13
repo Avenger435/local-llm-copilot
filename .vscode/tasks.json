@@ -13,6 +13,53 @@
                 "kind": "build",
                 "isDefault": true
             }
+        },
+        {
+            "type": "npm",
+            "script": "compile",
+            "group": "build",
+            "problemMatcher": ["$tsc"],
+            "label": "npm: compile",
+            "detail": "tsc"
+        },
+        {
+            "label": "npm: install",
+            "type": "npm",
+            "script": "install",
+            "problemMatcher": [],
+            "detail": "install dependencies"
+        },
+        {
+            "label": "npm: package",
+            "type": "npm",
+            "script": "package",
+            "problemMatcher": [],
+            "detail": "vsce package"
+        },
+        {
+            "label": "npm: test",
+            "type": "npm",
+            "script": "test",
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "problemMatcher": ["$tsc"],
+            "detail": "Run extension tests"
+        },
+        {
+            "type": "npm",
+            "script": "lint",
+            "problemMatcher": ["$eslint-stylish"],
+            "label": "npm: lint",
+            "detail": "eslint src --ext ts"
+        },
+        {
+            "label": "Clean Build",
+            "type": "shell",
+            "command": "npm run clean && npm run compile",
+            "problemMatcher": ["$tsc"],
+            "group": "build"
         }
     ]
 }

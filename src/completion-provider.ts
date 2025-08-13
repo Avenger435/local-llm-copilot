@@ -8,8 +8,8 @@ export class CompletionProvider implements vscode.InlineCompletionItemProvider {
     private lastRequestTime: number = 0;
     private abortController: AbortController | undefined;
 
-    constructor() {
-        this.llmClient = new LLMClient();
+    constructor(context: vscode.ExtensionContext) {
+        this.llmClient = new LLMClient(context);
     }
 
     async provideInlineCompletionItems(
@@ -57,7 +57,7 @@ export class CompletionProvider implements vscode.InlineCompletionItemProvider {
             // Prepare completion request
             const request: CompletionRequest = {
                 prompt: this.buildPrompt(document, beforeCursor, afterCursor),
-                model: Config.getModel(),
+                model: Config.getLLMModel(),
                 maxTokens: Config.getMaxTokens(),
                 temperature: Config.getTemperature(),
                 language: document.languageId
@@ -149,7 +149,7 @@ Completion:`;
     async testConnection(): Promise<void> {
         const testRequest: CompletionRequest = {
             prompt: 'console.log("Hello, ',
-            model: Config.getModel(),
+            model: Config.getLLMModel(),
             maxTokens: 10,
             temperature: 0.1,
             language: 'javascript'
@@ -161,3 +161,4 @@ Completion:`;
         }
     }
 }
+

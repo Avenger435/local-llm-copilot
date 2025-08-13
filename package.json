@@ -31,6 +31,31 @@
     ],
     "main": "./out/extension.js",
     "contributes": {
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "local-llm-copilot",
+                    "title": "Local LLM Copilot",
+                    "icon": "images/llama.png"
+                }
+            ]
+        },
+        "views": {
+            "local-llm-copilot": [
+                {
+                    "type": "webview",
+                    "id": "localLLMConnection",
+                    "name": "Connection Settings",
+                    "when": "!localLLMConnected"
+                },
+                {
+                    "type": "webview",
+                    "id": "localLLMChat",
+                    "name": "Local LLM Chat",
+                    "when": "localLLMConnected"
+                }
+            ]
+        },
         "commands": [
             {
                 "command": "localLlmCopilot.enable",
@@ -45,6 +70,32 @@
             {
                 "command": "localLlmCopilot.testConnection",
                 "title": "Test Connection",
+                "category": "Local LLM Copilot"
+            },
+            {
+                "command": "local-llm-copilot.showActions",
+                "title": "Show Actions",
+                "category": "Local LLM Copilot",
+                "icon": "$(rocket)"
+            },
+            {
+                "command": "localLlmCopilot.ask",
+                "title": "Ask Question",
+                "category": "Local LLM Copilot"
+            },
+            {
+                "command": "localLlmCopilot.agent",
+                "title": "Run Agent",
+                "category": "Local LLM Copilot"
+            },
+            {
+                "command": "localLlmCopilot.edit",
+                "title": "Edit Code",
+                "category": "Local LLM Copilot"
+            },
+            {
+                "command": "localLLMCopilot.openChatView",
+                "title": "Open Chat",
                 "category": "Local LLM Copilot"
             }
         ],
@@ -93,26 +144,25 @@
                     "minimum": 100,
                     "maximum": 2000,
                     "description": "Delay in milliseconds before triggering completion"
+                },
+                "localLlmCopilot.streaming": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Enable streaming responses from LLM"
+                },
+                "localLlmCopilot.includeTerminalContext": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Include terminal output in context when available"
+                },
+                "localLlmCopilot.batchSize": {
+                    "type": "number",
+                    "default": 64,
+                    "minimum": 16,
+                    "maximum": 256,
+                    "description": "Number of tokens to process in each batch for streaming responses"
                 }
             }
-        },
-        "viewsContainers": {
-            "activitybar": [
-                {
-                    "id": "localLLMCopilot",
-                    "title": "Local LLM Copilot",
-                    "icon": "images/llama.png"
-                }
-            ]
-        },
-        "views": {
-            "localLLMCopilot": [
-                {
-                    "type": "webview",
-                    "id": "localLLMCopilotView",
-                    "name": "Copilot Panel"
-                }
-            ]
         }
     },
     "dependencies": {
@@ -124,12 +174,24 @@
     "devDependencies": {
         "@types/mocha": "^10.0.10",
         "@types/node": "^24.0.3",
-        "@types/vscode": "^1.99.3"
+        "@types/vscode": "^1.99.3",
+        "@typescript-eslint/eslint-plugin": "^6.13.1",
+        "@typescript-eslint/parser": "^6.13.1",
+        "eslint": "^8.54.0",
+        "mocha": "^10.2.0",
+        "rimraf": "^5.0.5",
+        "typescript": "^5.3.2",
+        "@vscode/test-electron": "^2.3.8"
     },
     "scripts": {
         "compile": "tsc",
         "watch": "tsc -w",
-        "package": "vsce package"
+        "package": "vsce package",
+        "clean": "rimraf out",
+        "lint": "eslint src --ext ts",
+        "test": "node ./out/test/runTest.js",
+        "pretest": "npm run compile",
+        "vscode:prepublish": "npm run compile"
     },
     "license": "MIT"
 }
